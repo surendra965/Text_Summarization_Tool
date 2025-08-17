@@ -1,0 +1,217 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Text Summarizer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      margin:0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #f1f5f9;
+    }
+    .wrap {
+      max-width: 900px; 
+      margin: 40px auto; 
+      padding: 20px;
+    }
+    .card {
+      background:#1e293b; 
+      padding:25px; 
+      border-radius:16px; 
+      margin-bottom:20px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    }
+    h1 {
+      text-align:center; 
+      margin-bottom:15px; 
+      font-size:2.2em; 
+      font-weight:700;
+      color: #e2e8f0;
+    }
+    .tabs {
+      display:flex; 
+      gap:12px; 
+      justify-content:center; 
+      margin-bottom:20px;
+    }
+    .tab {
+      padding:10px 18px; 
+      background:#0f172a; 
+      border-radius:10px; 
+      border:1px solid #334155; 
+      cursor:pointer;
+      font-weight:500;
+      color:#cbd5e1;
+      transition: all 0.3s ease;
+    }
+    .tab:hover {
+      background:#1e293b;
+      border-color:#64748b;
+      color:#fff;
+    }
+    .tab.active {
+      border-color:#3b82f6; 
+      background:#2563eb; 
+      color:#fff;
+    }
+    label {
+      display:block; 
+      margin:12px 0 6px; 
+      font-weight:500; 
+      color:#f8fafc;
+    }
+    textarea, input, select {
+      width:100%; 
+      padding:12px; 
+      border-radius:10px; 
+      border:1px solid #334155;
+      background:#0f172a; 
+      color:#f1f5f9; 
+      font-size:14px;
+      transition: border-color 0.3s;
+    }
+    textarea:focus, input:focus, select:focus {
+      outline:none; 
+      border-color:#3b82f6;
+    }
+    textarea {min-height:220px;}
+    .row {
+      display:flex; 
+      gap:12px; 
+      align-items:flex-end; 
+      margin-top:20px;
+      flex-wrap: wrap;
+    }
+    .grow {flex:1;}
+    .btn {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      padding:12px 20px; 
+      border:none; 
+      border-radius:10px; 
+      color:#fff; 
+      font-size:16px;
+      cursor:pointer; 
+      font-weight:600;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(59,130,246,0.4);
+    }
+    .alert {
+      background:#dc262622; 
+      border:1px solid #f87171; 
+      padding:12px; 
+      border-radius:10px; 
+      margin-top:15px; 
+      color:#fecaca;
+    }
+    .result {
+      background:#0f172a; 
+      padding:20px; 
+      border-radius:16px; 
+      margin-top:25px; 
+      border:1px solid #334155;
+    }
+    .result h2 {
+      margin-top:0; 
+      margin-bottom:12px; 
+      font-size:1.4em; 
+      color:#38bdf8;
+    }
+    .result ol {
+      margin:0; 
+      padding-left:20px;
+    }
+    .result li {
+      margin-bottom:8px;
+      line-height:1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AI Text Summarizer</h1>
+
+    <form class="card" id="sum-form" method="POST" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <!-- Tabs (removed URL) -->
+      <div class="tabs">
+        <button type="button" class="tab {% if mode|default:"paste" == "paste" %}active{% endif %}" data-mode="paste">📋 Paste Text</button>
+        <button type="button" class="tab {% if mode|default:"paste" == "file" %}active{% endif %}" data-mode="file">📂 Upload File</button>
+      </div>
+      <input type="hidden" name="mode" id="mode" value="{{ mode|default:"paste" }}" />
+
+      <!-- Paste Panel -->
+      <div id="panel-paste" style="{% if mode|default:"paste" != "paste" %}display:none{% endif %}">
+        <label>Paste your text</label>
+        <textarea name="text_input" placeholder="Paste or type long text here...">{{ input_text }}</textarea>
+      </div>
+
+      <!-- File Panel -->
+      <div id="panel-file" style="{% if mode|default:"paste" != "file" %}display:none{% endif %}">
+        <label>Upload a file (.txt, .pdf, .docx)</label>
+        <input type="file" name="file_input" accept=".txt,.pdf,.docx" />
+      </div>
+
+      <div class="row">
+        <div class="grow">
+          <label>Algorithm</label>
+          <select name="algorithm">
+            {% for a in algorithms %}
+              <option value="{{ a }}" {% if algorithm == a %}selected{% endif %}>{{ a|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Sentences</label>
+          <input type="number" name="sentences" min="1" max="20" value="{{ sentences|default:"5" }}" />
+        </div>
+        <div>
+          <button class="btn" type="submit">⚡ Summarize</button>
+        </div>
+      </div>
+
+      {% if error %}
+        <div class="alert">{{ error }}</div>
+      {% endif %}
+    </form>
+
+    {% if result and not error %}
+      <div class="result">
+        <h2>Summary</h2>
+        <ol>
+          {% for s in result %}
+            <li>{{ s }}</li>
+          {% endfor %}
+        </ol>
+      </div>
+    {% endif %}
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll(".tab");
+    const modeInput = document.getElementById("mode");
+    const panels = {
+      paste: document.getElementById("panel-paste"),
+      file: document.getElementById("panel-file"),
+    };
+
+    tabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        const m = tab.dataset.mode;
+        modeInput.value = m;
+        tabs.forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        for (const k in panels) {
+          panels[k].style.display = (k === m ? "" : "none");
+        }
+      });
+    });
+  </script>
+</body>
+</html>
